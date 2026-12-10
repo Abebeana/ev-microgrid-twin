@@ -1,5 +1,5 @@
 {
-  "name": "microgrid-workbench",
+  "name": "ev-microgrid-frontend",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -8,9 +8,8 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test:e2e": "playwright test",
-    "preview": "vite preview",
-    "format": "prettier --write src tests *.ts *.json",
-    "format:check": "prettier --check src tests *.ts *.json"
+    "audit:visual": "node scripts/visual-audit.mjs",
+    "preview": "vite preview"
   },
   "dependencies": {
     "@fontsource-variable/geist": "^5.3.0",
@@ -23,10 +22,10 @@
     "cn": "^0.4.0",
     "echarts": "^6.1.0",
     "echarts-for-react": "^3.0.6",
-    "lucide-react": "^1.66.0",
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "streamdown": "^2.8.0",
     "tailwindcss": "^4.3.5",
     "three": "^0.187.0"
   },
@@ -38,7 +37,6 @@
     "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.1.2",
     "oxlint": "^1.89.0",
-    "prettier": "^3.9.10",
     "typescript": "~7.0.2",
     "vite": "^8.3.5"
   }

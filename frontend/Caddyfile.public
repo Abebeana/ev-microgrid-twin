@@ -1,0 +1,19 @@
+:8080 {
+    handle /api/assistant/stream {
+        reverse_proxy api:8000 {
+            flush_interval -1
+        }
+    }
+
+    handle /api/* {
+        encode gzip
+        reverse_proxy api:8000
+    }
+
+    handle {
+        encode gzip
+        root * /srv
+        try_files {path} /index.html
+        file_server
+    }
+}
