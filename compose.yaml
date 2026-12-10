@@ -1,0 +1,109 @@
+name: ev-microgrid-twin
+services:
+  pipeline:
+    build: ./backend
+    command: ["python", "-m", "ev_microgrid_backend.telemetry.pipeline"]
+    environment:
+      SOFIE_RAW_JSON: /home/abebe/Desktop/digital-twins/ev-microgrid-twin/data/sofie/sofie_data_2025-12-01_bis_2026-06-30.json
+      SOFIE_DERIVED_DB: /app/derived/sofie_replay.db
+      SOFIE_SITE_CONFIG: /app/config/site.json
+    volumes:
+      - /home/abebe/Desktop/digital-twins/ev-microgrid-twin/data/sofie/sofie_data_2025-12-01_bis_2026-06-30.json:/home/abebe/Desktop/digital-twins/ev-microgrid-twin/data/sofie/sofie_data_2025-12-01_bis_2026-06-30.json:ro
+      - ./config:/app/config:ro
+      - derived_data:/app/derived
+    restart: "no"
+
+  api:
+    build: ./backend
+    environment:
+      SOFIE_DERIVED_DB: /app/derived/sofie_replay.db
+      SOFIE_SITE_CONFIG: /app/config/site.json
+      SOFIE_WEATHER_JSON: /app/data/weather/open_meteo_era5_sofie_2025-12-01_2026-06-29.json
+      TWIN_OPERATIONS_DB: /app/operations/operations.db
+      TWIN_MIGRATION_SQL: /app/migrations/001_operations.sql
+      TWIN_MQTT_HOST: mqtt
+      TWIN_NEO4J_URI: bolt://neo4j:7687
+      TWIN_NEO4J_USER: neo4j
+      TWIN_NEO4J_PASSWORD: ${TWIN_NEO4J_PASSWORD:-sofie-demo-neo4j}
+      SOFIE_ALIGNED_DB: /app/rl/aligned_15min.db
+      POWERWISE_RL_REPORT: /app/rl/rl_experiment.json
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-openai/gpt-4o-mini}
+    ports: ["127.0.0.1:8000:8000"]
+    volumes:
+      - /home/abebe/Desktop/digital-twins/ev-microgrid-twin/data/sofie/sofie_data_2025-12-01_bis_2026-06-30.json:/home/abebe/Desktop/digital-twins/ev-microgrid-twin/data/sofie/sofie_data_2025-12-01_bis_2026-06-30.json:ro
+      - ./config:/app/config:ro
+      - ./data/weather:/app/data/weather:ro
+      - derived_data:/app/derived:ro
+      - ./data/derived:/app/rl:ro
+      - operations_data:/app/operations
+    depends_on:
+      pipeline: { condition: service_completed_successfully }
+      mqtt: { condition: service_started }
+      neo4j: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+
+  mqtt:
+    image: eclipse-mosquitto:2.0.22
+    volumes:
+      - ./infra/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    # Internal broker only. The publisher and API share this Docker network.
+
+  neo4j:
+    image: neo4j:5.26-community
+    environment:
+      NEO4J_AUTH: neo4j/${TWIN_NEO4J_PASSWORD:-sofie-demo-neo4j}
+    ports:
+      - "127.0.0.1:7474:7474"
+      - "127.0.0.1:7687:7687"
+    volumes:
+      - neo4j_live_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p \"$${NEO4J_AUTH#neo4j/}\" 'RETURN 1' >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
+  demo-publisher:
+    build: ./backend
+    command: ["python", "-m", "ev_microgrid_backend.telemetry.demo_publisher"]
+    environment:
+      SOFIE_DERIVED_DB: /app/derived/sofie_replay.db
+      SOFIE_SITE_CONFIG: /app/config/site.json
+      SOFIE_WEATHER_JSON: /app/data/weather/open_meteo_era5_sofie_2025-12-01_2026-06-29.json
+      TWIN_MQTT_HOST: mqtt
+      TWIN_DEMO_INTERVAL_SECONDS: 3
+    volumes:
+      - ./config:/app/config:ro
+      - ./data/weather:/app/data/weather:ro
+      - derived_data:/app/derived:ro
+    depends_on:
+      pipeline: { condition: service_completed_successfully }
+      mqtt: { condition: service_started }
+
+  frontend:
+    build: ./frontend
+    environment:
+      VITE_API_PROXY_TARGET: http://api:8000
+    ports: ["127.0.0.1:5173:5173"]
+    depends_on:
+      api: { condition: service_healthy }
+
+  public-web:
+    profiles: ["public"]
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile.public
+    ports: ["${TWIN_TAILSCALE_IP:-127.0.0.1}:18082:8080"]
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  derived_data:
+  operations_data:
+  neo4j_live_data:
