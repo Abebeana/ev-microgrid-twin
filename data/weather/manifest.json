@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "file": "open_meteo_era5_sofie_2025-12-01_2026-06-29.json",
+  "sha256": "b52094b8a6e63813e99132d72bf6a48673ef0558fd5d3a2d1e18c9dd1188d355",
+  "source_url": "https://archive-api.open-meteo.com/v1/archive?latitude=50.68327945573772&longitude=10.93832428838313&start_date=2025-12-01&end_date=2026-06-29&hourly=wind_speed_100m,shortwave_radiation,temperature_2m&wind_speed_unit=ms&timezone=UTC&models=era5",
+  "retrieved_on_utc": "2026-11-20",
+  "site_coordinates": {
+    "latitude": 50.68327945573772,
+    "longitude": 10.93832428838313,
+    "source": "https://zenodo.org/records/12744385"
+  },
+  "response_grid": {
+    "latitude": 50.75,
+    "longitude": 11.0,
+    "elevation_m": 492.0
+  },
+  "model": "era5",
+  "timezone": "UTC",
+  "first_hour_utc": "2025-12-01T00:00:00+00:00",
+  "last_hour_utc": "2026-06-29T23:00:00+00:00",
+  "row_count": 5064,
+  "hourly_units": {
+    "wind_speed_100m": "m/s",
+    "shortwave_radiation": "W/m²",
+    "temperature_2m": "°C"
+  },
+  "alignment": "SOFIE raw source timestamps are interpreted as UTC by config/site.json. Each source timestamp uses its containing UTC hour; four 15-minute slots share one hourly reanalysis value. Values outside the archive are unavailable.",
+  "provenance": "Open-Meteo Historical Weather API ERA5 reanalysis at nearby model grid cell. These are not on-site wind or irradiance measurements, not turbine electrical output, and not historical forecasts."
+}
