@@ -1,0 +1,50 @@
+[project]
+name = "ev-microgrid-backend"
+version = "0.1.0"
+description = "SOFIE historical EV microgrid twin and advisory analysis"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi==0.162.0",
+    "highspy==1.15.1",
+    "httpx==0.28.1",
+    "mapie==1.6.0",
+    "neo4j==6.4.0",
+    "networkx==3.7",
+    "numpy==2.4.6",
+    "paho-mqtt==2.1.0",
+    "pandas==2.3.3",
+    "pandapower==3.5.6",
+    "pvlib==0.16.1",
+    "pybamm==26.10.1.1",
+    "pydantic==2.14.2",
+    "pyomo==6.10.1",
+    "scikit-learn==1.7.2",
+    "scipy==1.18.1",
+    "uvicorn[standard]==0.54.0",
+]
+
+[dependency-groups]
+dev = ["pytest==9.2.0"]
+
+[project.optional-dependencies]
+training = [
+    "gymnasium==1.4.0",
+    "nvidia-physicsnemo==2.2.2",
+    "stable-baselines3==2.9.2",
+    "torch==2.15.0",
+    "torchvision==0.29.2",
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
+[build-system]
+requires = ["uv_build>=0.13.6,<0.14.0"]
+build-backend = "uv_build"
