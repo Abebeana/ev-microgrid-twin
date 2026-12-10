@@ -1,155 +1,41 @@
-import { PhysicalForecastPanel } from '@/features/forecasting/PhysicalForecastPanel'
-import { type BaselineForecast } from '@/shared/api/contracts/forecasting'
-import { getJson } from '@/shared/api/http-client'
-import { DataPanel } from '@/shared/components/DataPanel'
-import { DetailList } from '@/shared/components/DetailList'
-import { MetricStrip } from '@/shared/components/MetricStrip'
-import { UnavailableState } from '@/shared/components/UnavailableState'
-import { formatPower } from '@/shared/format/measurements'
-import { formatSiteTime, rawAt } from '@/shared/format/time'
-import { useReplay } from '@/shared/state/replay-context'
 import { Button } from '@/shared/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/shared/ui/table'
 import { useQuery } from '@tanstack/react-query'
+import { getJson } from '@/shared/api/http-client'
+import { type BaselineForecast, formatPower, formatSiteTime, rawAt } from '@/shared/api/contracts'
+import { useTwin } from '@/shared/state/twin-context'
+import { DetailRows, Metrics } from '@/shared/components/Primitives'
+import { TimeSeries, VisualDetails, VizPanel } from '@/shared/charts/Visuals'
+import { chartColors, visualColors } from '@/shared/theme/palette'
+import { DeltaMark, Sparkline } from '@/shared/components/MetricVisuals'
 
-const errorLabel = (value: number | null) =>
-  value == null ? 'Not enough paired samples' : `${value.toFixed(2)} kW`
+const deltaLabel = (value: number | null, unit: string) => value == null ? 'No prior frame' : `${value >= 0 ? '+' : ''}${value.toFixed(2)} ${unit}`
 
 export function ForecastsPage() {
-  const { rawTime } = useReplay()
+  const { rawTime, availability, navigate, stream, snapshot, askAssistant } = useTwin()
+  const params = new URLSearchParams({ at: rawAt(rawTime), live_origin: 'true' })
+  if (snapshot.solar_kw != null) params.set('solar_kw', String(snapshot.solar_kw))
+  if (snapshot.observed_charging_kw != null) params.set('ev_kw', String(snapshot.observed_charging_kw))
   const forecast = useQuery({
     queryKey: ['baseline-forecast', rawTime],
-    queryFn: () =>
-      getJson<BaselineForecast>(`/api/forecasts/baseline?at=${encodeURIComponent(rawAt(rawTime))}`),
+    queryFn: () => getJson<BaselineForecast>(`/api/forecasts/baseline?${params}`),
     enabled: Boolean(rawTime),
+    placeholderData: previous => previous,
   })
-  if (forecast.isError)
-    return (
-      <div className="load-error" role="alert">
-        <strong>Baseline could not be calculated.</strong>
-        <p>{String(forecast.error)}</p>
-        <Button className="action-button" onClick={() => forecast.refetch()}>
-          Retry
-        </Button>
-      </div>
-    )
-  if (!forecast.data)
-    return <div className="loading-state">Calculating a recorded-data baseline…</div>
+  if (forecast.isError) return <div className="load-error" role="alert"><strong>Live-origin forecast could not be calculated.</strong><p>{String(forecast.error)}</p><Button className="action-button" onClick={() => forecast.refetch()}>Retry</Button></div>
+  if (!forecast.data) return <div className="loading-state">Interpreting the latest twin frame…</div>
   const model = forecast.data
   const first = model.rows[0]
-  return (
-    <>
-      <MetricStrip
-        items={[
-          {
-            label: 'PV · 15 min estimate',
-            value: formatPower(first.solar.predicted_kw),
-            caption: 'Selected minute held constant',
-          },
-          {
-            label: 'EV · 15 min estimate',
-            value: formatPower(first.observed_ev.predicted_kw),
-            caption: `Requires all ${model.wallboxes_required} wallboxes`,
-          },
-          {
-            label: 'PV backtest MAE',
-            value: errorLabel(first.solar.validation.mae_kw),
-            caption: `${first.solar.validation.samples} paired origins · 15 min`,
-          },
-          {
-            label: 'EV backtest MAE',
-            value: errorLabel(first.observed_ev.validation.mae_kw),
-            caption: `${first.observed_ev.validation.samples} paired origins · 15 min`,
-          },
-        ]}
-      />
-      <div className="content-grid">
-        <DataPanel title="Baseline" className="wide">
-          {first.solar.predicted_kw == null && first.observed_ev.predicted_kw == null ? (
-            <UnavailableState
-              title="No baseline"
-              reason="PV or complete wallbox power is missing at this time."
-            />
-          ) : (
-            <div className="table-scroll">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Horizon</TableHead>
-                    <TableHead>Site time</TableHead>
-                    <TableHead>PV estimate</TableHead>
-                    <TableHead>PV recorded</TableHead>
-                    <TableHead>EV estimate</TableHead>
-                    <TableHead>EV recorded</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {model.rows.map((row) => (
-                    <TableRow key={row.horizon_minutes}>
-                      <TableHead scope="row">+{row.horizon_minutes} min</TableHead>
-                      <TableCell>{formatSiteTime(row.site_time)}</TableCell>
-                      <TableCell>{formatPower(row.solar.predicted_kw)}</TableCell>
-                      <TableCell>{formatPower(row.solar.recorded_kw)}</TableCell>
-                      <TableCell>{formatPower(row.observed_ev.predicted_kw)}</TableCell>
-                      <TableCell>{formatPower(row.observed_ev.recorded_kw)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </DataPanel>
-        <DataPanel title="Inputs">
-          <DetailList
-            rows={[
-              {
-                label: 'Origin',
-                value: formatSiteTime(model.origin_site_time),
-              },
-              { label: 'Source clock', value: model.origin_raw },
-              { label: 'Method', value: model.model },
-              { label: 'PV', value: 'Observed at origin' },
-              {
-                label: 'EV',
-                value: `All ${model.wallboxes_required} wallboxes`,
-              },
-              {
-                label: 'Source hash',
-                value: <code className="hash">{model.source_sha256}</code>,
-              },
-            ]}
-          />
-        </DataPanel>
-        <DataPanel title="Error" className="wide">
-          <div className="table-scroll">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Horizon</TableHead>
-                  <TableHead>PV MAE</TableHead>
-                  <TableHead>PV 80th abs. error</TableHead>
-                  <TableHead>EV MAE</TableHead>
-                  <TableHead>EV 80th abs. error</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {model.rows.map((row) => (
-                  <TableRow key={row.horizon_minutes}>
-                    <TableHead scope="row">{row.horizon_minutes} min</TableHead>
-                    <TableCell>{errorLabel(row.solar.validation.mae_kw)}</TableCell>
-                    <TableCell>{errorLabel(row.solar.validation.p80_absolute_error_kw)}</TableCell>
-                    <TableCell>{errorLabel(row.observed_ev.validation.mae_kw)}</TableCell>
-                    <TableCell>
-                      {errorLabel(row.observed_ev.validation.p80_absolute_error_kw)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </DataPanel>
-        <PhysicalForecastPanel rawTime={rawTime} />
-      </div>
-    </>
-  )
+  const labels = model.rows.map(row => `+${row.horizon_minutes}m`)
+  return <>
+    <Metrics items={[{ label: 'PV · +15 min', value: formatPower(first.solar.estimated_kw), caption: model.uncertainty.solar.calibrated ? '80% calibrated interval' : 'Trained estimate · interval unavailable', visual: <Sparkline values={model.rows.map(row => row.solar.estimated_kw)} label="PV forecast horizon" color={chartColors.solar} /> }, { label: 'EV · +15 min', value: formatPower(first.observed_ev.estimated_kw), caption: model.uncertainty.ev.calibrated ? '80% calibrated interval' : 'Trained estimate · interval unavailable', visual: <Sparkline values={model.rows.map(row => row.observed_ev.estimated_kw)} label="EV forecast horizon" color={chartColors.ev} /> }, { label: 'PV change', value: deltaLabel(stream.changes.solar_delta_kw, 'kW'), caption: 'Latest two frames', visual: <DeltaMark value={stream.changes.solar_delta_kw} /> }, { label: 'EV change', value: deltaLabel(stream.changes.ev_delta_kw, 'kW'), caption: 'Latest two frames', visual: <DeltaMark value={stream.changes.ev_delta_kw} /> }]} />
+    <div className="viz-layout">
+      <VizPanel title="Solar horizon" eyebrow="Trained estimate + persistence reference" className="viz-span-6"><TimeSeries labels={labels} series={[{ name: 'PV · estimated', values: model.rows.map(row => row.solar.estimated_kw), color: visualColors[2], area: true }, { name: 'PV · persistence', values: model.rows.map(row => row.solar.predicted_kw), color: visualColors[0], dashed: true }, { name: 'PV · clear sky', values: model.rows.map(row => row.solar.clearsky_kw), color: visualColors[4], dashed: true }, { name: 'PV · 80% lower', values: model.rows.map(row => row.solar.lower_kw), color: visualColors[2], dashed: true }, { name: 'PV · 80% upper', values: model.rows.map(row => row.solar.upper_kw), color: visualColors[2], dashed: true }]} height={300} /></VizPanel>
+      <VizPanel title="EV demand horizon" eyebrow="Trained estimate + persistence reference" className="viz-span-6"><TimeSeries labels={labels} series={[{ name: 'EV · estimated', values: model.rows.map(row => row.observed_ev.estimated_kw), color: visualColors[1], area: true }, { name: 'EV · persistence', values: model.rows.map(row => row.observed_ev.predicted_kw), color: visualColors[3], dashed: true }, { name: 'EV · 80% lower', values: model.rows.map(row => row.observed_ev.lower_kw), color: visualColors[1], dashed: true }, { name: 'EV · 80% upper', values: model.rows.map(row => row.observed_ev.upper_kw), color: visualColors[1], dashed: true }]} height={300} /></VizPanel>
+      <VizPanel title="Wind power horizon" eyebrow="ERA5 input · modeled turbine, not a weather forecast" className="viz-span-6"><TimeSeries labels={labels} series={[{ name: 'Wind power · modeled', values: model.rows.map(row => row.wind.predicted_kw), color: visualColors[0], area: true }, { name: 'Wind speed · m/s', values: model.rows.map(row => row.wind.wind_speed_mps), color: visualColors[1], dashed: true, yAxisIndex: 1 }]} secondaryUnit="m/s" height={300} /></VizPanel>
+      <VizPanel title="Live interpretation" eyebrow="Measured, estimated, and modeled signals stay separate" className="viz-span-6" action={<Button className="action-button" onClick={() => askAssistant('Explain these forecasts')}>Explain forecasts</Button>}><DetailRows rows={[{ label: 'PV / EV now', value: 'Measured in latest MQTT frame' }, { label: 'PV / EV horizon', value: 'PhysicsNeMo trained estimates' }, { label: 'Battery SoC change', value: deltaLabel(stream.changes.battery_soc_delta_pct, 'percentage points') }, { label: 'Wind / grid / tariff', value: 'Modeled and scenario signals' }, { label: 'Forecast origin', value: formatSiteTime(model.origin_site_time) }]} /></VizPanel>
+      <VizPanel title="Training-validation error envelope" eyebrow="Historical paired origins · assurance only" className="viz-span-8"><TimeSeries labels={['15 min', '30 min', '45 min', '60 min']} series={[{ name: 'PV MAE', values: model.rows.map(row => row.solar.validation.mae_kw), color: visualColors[2], type: 'bar' }, { name: 'PV P80 error', values: model.rows.map(row => row.solar.validation.p80_absolute_error_kw), color: visualColors[3], type: 'bar' }, { name: 'EV MAE', values: model.rows.map(row => row.observed_ev.validation.mae_kw), color: visualColors[1], type: 'bar' }, { name: 'EV P80 error', values: model.rows.map(row => row.observed_ev.validation.p80_absolute_error_kw), color: visualColors[4], type: 'bar' }]} height={280} /></VizPanel>
+      <VizPanel title="Live model contract" eyebrow={model.model} className="viz-span-4"><DetailRows rows={[{ label: 'Origin', value: formatSiteTime(model.origin_site_time) }, { label: 'Source clock', value: model.origin_raw }, { label: 'PV / EV method', value: 'Trained PhysicsNeMo estimate at each horizon' }, { label: 'Uncertainty', value: model.uncertainty.solar.calibrated ? `MAPIE 80% · ${model.uncertainty.solar.calibration_samples} pre-test calibration rows` : 'Insufficient aligned observations' }, { label: 'Held-out PV coverage', value: model.uncertainty.solar.held_out_coverage_pct == null ? 'Unavailable' : `${model.uncertainty.solar.held_out_coverage_pct}% of ${model.uncertainty.solar.held_out_samples} observed test rows` }, { label: 'Reference methods', value: `Persistence + pvlib clear-sky PVWatts${model.clear_sky.scaled ? ` · ${model.clear_sky.calibration_samples} pre-test rows` : ' · unscaled'}` }, { label: 'Weather limitation', value: 'ERA5 is retrospective; turbine values remain modeled' }]} />{!availability.forecast.available && <Button className="action-button" onClick={() => navigate('/scenarios')}>Explore what-if scenarios</Button>}<VisualDetails label="Inspect horizon values"><div className="table-scroll"><Table><TableHeader><TableRow><TableHead>Horizon</TableHead><TableHead>PV estimate</TableHead><TableHead>PV persistence</TableHead><TableHead>PV 80% interval</TableHead><TableHead>EV estimate</TableHead><TableHead>EV persistence</TableHead></TableRow></TableHeader><TableBody>{model.rows.map(row => <TableRow key={row.horizon_minutes}><TableHead scope="row">+{row.horizon_minutes} min</TableHead><TableCell>{formatPower(row.solar.estimated_kw)}</TableCell><TableCell>{formatPower(row.solar.predicted_kw)}</TableCell><TableCell>{row.solar.lower_kw == null || row.solar.upper_kw == null ? 'Unavailable' : `${formatPower(row.solar.lower_kw)} – ${formatPower(row.solar.upper_kw)}`}</TableCell><TableCell>{formatPower(row.observed_ev.estimated_kw)}</TableCell><TableCell>{formatPower(row.observed_ev.predicted_kw)}</TableCell></TableRow>)}</TableBody></Table></div></VisualDetails></VizPanel>
+    </div>
+  </>
 }

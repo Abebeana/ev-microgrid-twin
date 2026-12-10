@@ -1,51 +1,20 @@
+import { PlugZap } from '@/shared/icons/Icons8'
 import { Button } from '@/shared/ui/button'
-
-import { formatPower } from '@/shared/format/measurements'
-
-import { useReplay } from '@/shared/state/replay-context'
-
-import { PowerFlowPanel } from '@/features/electrical/PowerFlowPanel'
-import { SiteSummaryMetrics } from '@/features/telemetry/SiteSummaryMetrics'
-import { DataPanel } from '@/shared/components/DataPanel'
-import { DetailList } from '@/shared/components/DetailList'
-
-import { EnergyFlowDiagram } from '@/features/overview/EnergyFlowDiagram'
+import { formatPercent } from '@/shared/api/contracts'
+import { useTwin } from '@/shared/state/twin-context'
+import { KeyNumbers } from '@/shared/components/Primitives'
+import { WallboxPowerMap } from '@/features/charging/WallboxPowerMap'
+import { Gauge, VizPanel } from '@/shared/charts/Visuals'
+import { StatusMark } from '@/shared/components/MetricVisuals'
+import { EnergyFlow } from '@/features/overview/EnergyFlowDiagram'
+import { PowerFlowStudy } from './PowerFlowStudy'
 
 export function ElectricalTopologyPage() {
-  const { snapshot, selectBox, site, rawTime } = useReplay()
-  return (
-    <>
-      <SiteSummaryMetrics />
-      <div className="content-grid">
-        <DataPanel title="One-line" className="wide">
-          <EnergyFlowDiagram />
-          <div className="wallbox-links">
-            {snapshot.wallboxes.map((box) => (
-              <Button key={box.id} onClick={() => selectBox(box.id)}>
-                {box.id}
-                <span>{formatPower(box.power_kw)}</span>
-              </Button>
-            ))}
-          </div>
-        </DataPanel>
-        <DataPanel title="Limits">
-          <DetailList
-            rows={[
-              { label: 'Grid', value: 'None' },
-              {
-                label: 'Storage',
-                value: `${site.config.battery_capacity_kwh} kWh`,
-              },
-              {
-                label: 'Inverter max',
-                value: `${site.config.battery_max_power_kw} kW`,
-              },
-              { label: 'Transformer', value: '—' },
-            ]}
-          />
-        </DataPanel>
-        <PowerFlowPanel rawTime={rawTime} />
-      </div>
-    </>
-  )
+  const { snapshot, selectBox, site, askAssistant } = useTwin()
+  return <><KeyNumbers /><div className="viz-layout">
+    <VizPanel title="Hybrid electrical one-line" eyebrow="400 V AC · sources, storage, utility, and demand" className="viz-span-8" action={<Button className="action-button" onClick={() => askAssistant('Explain the current power flow')}>Explain this one-line</Button>}><EnergyFlow /></VizPanel>
+    <VizPanel title="Physical envelope" eyebrow="Configured limits" className="viz-span-4"><div className="viz-gauges"><Gauge value={snapshot.battery_soc_pct} label="SoC" displayValue={formatPercent(snapshot.battery_soc_pct)} /><div className="configured-limit"><PlugZap size={24} /><strong>{site.config.battery_max_power_kw} kW</strong><span>Inverter limit</span><StatusMark label="Configured" tone="neutral" /></div></div><div className="viz-chip-row"><span className="viz-chip good">100 kW import</span><span className="viz-chip info">50 kW export</span><span className="viz-chip info">{site.config.battery_capacity_kwh} kWh storage</span></div></VizPanel>
+    <PowerFlowStudy />
+    <VizPanel title="Wallbox power map" eyebrow="Measured charger power · select a wallbox to inspect" className="viz-span-12"><WallboxPowerMap boxes={snapshot.wallboxes} onSelect={selectBox} /></VizPanel>
+  </div></>
 }
