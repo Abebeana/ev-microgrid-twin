@@ -1,12 +1,9 @@
-# Frontend
+# Operations workbench
 
-`src/app/` composes the workbench, routes, query client, and global styles.
-`src/features/` contains descriptive page and feature component files.
-`src/shared/` contains reusable UI, charts, API transport, domain contracts,
-formatting, and replay state.
+The pinned SOFIE JSON is the only on-site electrical measurement input. ERA5 provides separately labeled nearby reanalysis weather; PhysicsNeMo estimates and wind/grid scenario values retain distinct provenance. See the [data contract](../docs/data-pipeline.md) for the aligned dataset and measurement boundaries.
 
-Run `npm ci`, then `npm run dev -- --host 127.0.0.1`. The development server proxies
-`/api` to `http://127.0.0.1:8000`; override with `VITE_API_PROXY_TARGET` in the
-project-root `.env`.
-Use `npm run build`, `npm run lint`, and `npm run test:e2e` to verify changes.
-Install the browser once with `npx playwright install chromium` if needed.
+React, TypeScript, TanStack Query, ECharts, React Flow, and React Three Fiber implement 17 live-MQTT twin routes. `src/app/` owns the provider, route registry, navigation, and workbench shell. `src/features/` groups each workflow's pages, components, and styles by domain. `src/shared/` contains reusable UI, charts, API clients, domain contracts, formatting, and twin state. Domain API types live in `src/shared/api/contracts/`; route modules are lazy-loaded independently. `/api/twin/live` supplies one shared latest frame and rolling 72-hour state. Each route projects a local 6/24/72-hour window without changing ingestion. Pause freezes only presentation and resume returns to the newest frame; there are no manual source-time controls. Measured, estimated, modeled, and scenario values remain distinguishable. Scenario Builder and Dispatch default to a balanced six-hour showcase: 42 kWh / 15 kW storage, 2× EV design load, 90% solar availability, 12 kW rated-equivalent wind, and 40/15 kW grid limits, creating both deficit and surplus intervals without changing measurements. The bundled publisher is simulated, so no physical live connection is implied. Forecasts exposes MAPIE intervals and pvlib clear-sky references; Battery and Electrical contain explicit user-run PyBaMM and pandapower studies. Scenario results identify the Pyomo/HiGHS MILP, and the RL Lab can compare and replay tabular Q-learning and continuous SAC when the generated report contains both policies.
+
+Run `npm ci && npm run dev` with the API on port 8000. `npm run lint` checks source quality, `npm run build` checks types and produces a bundle, and `npm run test:e2e` checks navigation, investigation, mobile, theme, and scenario comparison. `npm run audit:visual` captures every route in both themes and at mobile width; set `PLAYWRIGHT_BASE_URL` to target a non-default server and `TWIN_VISUAL_OUTPUT` to choose the screenshot directory.
+
+The **3D Site Twin** builds eight selectable charging bays from the wallbox inventory returned by `/api/twin/live`. The scene responds to the latest presented MQTT frame: measured power changes charger state and illustrates active bays with vehicles, PV output is shown at site level, and battery state of charge fills the enclosure gauge. The Cybertruck, wind turbine, and transformer in `public/models/` are web exports of the three source Blender files at the workspace root. `public/draco/` supplies the local geometry decoder; `../../design-assets/3d/export_twin_models.py` rebuilds the exports without changing the source files. Orbit, camera presets, an X-ray roof view, charger inspection links, and a measured power trend support exploration. The geometry and vehicle presence are conceptual visualizations, not a surveyed site model or occupancy measurements.
