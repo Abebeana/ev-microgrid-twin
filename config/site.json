@@ -1,28 +1,44 @@
 {
   "site_id": "SOFIE",
-  "site_name": "SOFIE autonomous EV microgrid",
+  "site_name": "SOFIE hybrid renewable EV microgrid",
   "site_timezone": "Europe/Berlin",
   "source_timestamp_timezone": "UTC",
   "source_timezone_evidence": "Unzoned timestamps in this JSON export show mean PV peaking near 11:00 recorded time, consistent with midday in Europe/Berlin; UTC remains an interpretation, not source metadata.",
   "default_replay_at": "2026-06-29T13:45:00+00:00",
-  "islanded": true,
+  "islanded": false,
   "assets": [
-    { "id": "PV", "name": "PV generation", "kind": "solar", "connected_to": "BUS" },
+    { "id": "PV", "name": "Rooftop solar · measured", "kind": "solar", "connected_to": "BUS" },
+    { "id": "WT1", "name": "Wind turbine · modeled", "kind": "wind", "connected_to": "BUS" },
     { "id": "BESS", "name": "Battery storage", "kind": "battery", "connected_to": "BUS" },
-    { "id": "BUS", "name": "Islanded AC bus", "kind": "bus", "connected_to": null }
+    { "id": "PCC", "name": "Utility point of connection · modeled", "kind": "grid", "connected_to": "BUS" },
+    { "id": "BUS", "name": "400 V hybrid AC bus", "kind": "bus", "connected_to": null }
   ],
-  "battery_capacity_kwh": 38.4,
-  "battery_max_power_kw": 18.0,
-  "battery_min_soc_pct": 20.0,
-  "battery_model_efficiency": 0.9,
-  "battery_model_efficiency_note": "Explicit what-if assumption; the SOFIE description does not specify round-trip efficiency.",
-  "latitude_deg": 52.52,
-  "longitude_deg": 13.405,
-  "location_assumption": "Berlin coordinates stand in until the data owner confirms the SOFIE site. Clear-sky geometry uses them; the power scale is fit to recorded PV.",
-  "pv_tilt_deg": 15,
-  "pv_azimuth_deg": 180,
-  "pv_nameplate_kw": 100,
-  "pv_nameplate_note": "Clip for the physical PV model. This matches the validation ceiling, not a verified nameplate.",
+  "battery_capacity_kwh": 96.0,
+  "battery_max_power_kw": 40.0,
+  "battery_min_soc_pct": 15.0,
+  "battery_model_efficiency": 0.92,
+  "battery_model_efficiency_note": "Modeled hybrid expansion assumption; SOFIE does not specify round-trip efficiency.",
+  "solar_model": {
+    "provenance": "configured_physical_baseline_not_a_verified_pv_nameplate",
+    "tilt_deg": 15.0,
+    "azimuth_deg": 180.0,
+    "nameplate_kw": 100.0,
+    "temperature_coefficient_pct_per_c": -0.35
+  },
+  "battery_physics": {
+    "provenance": "pybamm_default_thevenin_cell_scaled_to_hypothetical_ac_pack",
+    "nominal_pack_voltage_v": 400.0,
+    "nominal_cell_voltage_v": 3.7,
+    "max_cell_c_rate": 2.0
+  },
+  "electrical_model": {
+    "provenance": "configured_radial_lv_study_not_a_surveyed_network",
+    "feeder_length_km": 0.03,
+    "feeder_resistance_ohm_per_km": 0.25,
+    "feeder_reactance_ohm_per_km": 0.08,
+    "feeder_max_current_ka": 0.4,
+    "load_power_factor": 1.0
+  },
   "solar_validation_max_kw": 100.0,
   "charger_validation_max_kw": 100.0,
   "battery_temperature_min_c": -50.0,
@@ -31,14 +47,45 @@
   "optimizer_step_minutes": 15,
   "optimizer_unserved_weight": 1000.0,
   "optimizer_curtailment_weight": 1.0,
-  "optimizer_throughput_weight": 0.01,
+  "optimizer_throughput_weight": 0.02,
   "charger_stale_minutes": 30,
-  "battery_low_soc_alarm_pct": 25.0,
+  "battery_low_soc_alarm_pct": 20.0,
   "battery_high_temp_alarm_c": 35.0,
-  "grid_connection": null,
-  "tariff": null,
-  "weather_source": null,
-  "forecast_source": null,
+  "grid_connection": {
+    "provenance": "modeled_hybrid_expansion",
+    "nominal_voltage_kv": 0.4,
+    "nominal_frequency_hz": 50.0,
+    "max_import_kw": 100.0,
+    "max_export_kw": 50.0,
+    "grid_carbon_provenance": "configured_time_varying_scenario_intensity"
+  },
+  "wind_model": {
+    "provenance": "open_meteo_era5_100m_reanalysis_input_with_configured_hypothetical_turbine_curve",
+    "rated_power_kw": 30.0,
+    "cut_in_speed_mps": 3.0,
+    "rated_speed_mps": 11.5,
+    "cut_out_speed_mps": 25.0
+  },
+  "tariff": {
+    "currency": "EUR",
+    "provenance": "configured_time_of_use_scenario_not_a_utility_contract",
+    "periods": [
+      { "name": "off-peak", "start_hour": 0, "end_hour": 6, "buy_eur_per_kwh": 0.19, "sell_eur_per_kwh": 0.075, "grid_carbon_kg_per_kwh": 0.25 },
+      { "name": "morning peak", "start_hour": 6, "end_hour": 10, "buy_eur_per_kwh": 0.32, "sell_eur_per_kwh": 0.09, "grid_carbon_kg_per_kwh": 0.39 },
+      { "name": "solar hours", "start_hour": 10, "end_hour": 17, "buy_eur_per_kwh": 0.27, "sell_eur_per_kwh": 0.08, "grid_carbon_kg_per_kwh": 0.28 },
+      { "name": "evening peak", "start_hour": 17, "end_hour": 22, "buy_eur_per_kwh": 0.42, "sell_eur_per_kwh": 0.11, "grid_carbon_kg_per_kwh": 0.44 },
+      { "name": "night", "start_hour": 22, "end_hour": 24, "buy_eur_per_kwh": 0.19, "sell_eur_per_kwh": 0.075, "grid_carbon_kg_per_kwh": 0.25 }
+    ]
+  },
+  "weather_source": {
+    "mode": "pinned_historical_era5_reanalysis",
+    "archive": "data/weather/open_meteo_era5_sofie_2025-12-01_2026-06-29.json",
+    "manifest": "data/weather/manifest.json",
+    "resolution_minutes": 60,
+    "site_coordinates_source": "https://zenodo.org/records/12744385",
+    "provenance": "nearby_reanalysis_grid_cell_not_on_site_weather_measurement"
+  },
+  "forecast_source": { "mode": "historical_era5_reanalysis", "external_weather_connected": true },
   "live_source": null,
   "control_integration": null
 }

@@ -1,0 +1,78 @@
+{
+  "schema_version": 1,
+  "aligned_db": "aligned_15min.db",
+  "aligned_db_sha256": "b66b7b8b95370549f64edaaf716acdf1170467f4479f43f704bf4fae47c19cdf",
+  "source_sha256": "3aec010bc9b592652ed4528c2712124630eef3a31f31e3189c04f227cc7b1428",
+  "replay_schema_version": "8",
+  "weather_sha256": "b52094b8a6e63813e99132d72bf6a48673ef0558fd5d3a2d1e18c9dd1188d355",
+  "weather_hour_rows": 5064,
+  "site_config_sha256": "e7e4b3400889fd761a48e877ba4e511627dfcc477c47ada75dd690340f308d63",
+  "first": "2025-12-01 00:00",
+  "last": "2026-06-29 23:45",
+  "test_first": "2026-05-31 00:00",
+  "time_grain_minutes": 15,
+  "weather_grain_minutes": 60,
+  "interval_rows": 20256,
+  "source_rows": 81024,
+  "rows_per_source": {
+    "solar": 20256,
+    "wind": 20256,
+    "battery": 20256,
+    "grid": 20256
+  },
+  "train_intervals": 17376,
+  "test_intervals": 2880,
+  "observed_solar_intervals": 10441,
+  "observed_ev_intervals": 7956,
+  "observed_battery_dc_intervals": 20038,
+  "observed_wind_intervals": 0,
+  "observed_grid_intervals": 0,
+  "features": [
+    "hour_sin",
+    "hour_cos",
+    "weekday_sin",
+    "weekday_cos",
+    "year_sin",
+    "year_cos",
+    "shortwave_radiation_kw_m2",
+    "temperature_c_div_40",
+    "wind_speed_mps_div_20",
+    "elapsed_days_div_365"
+  ],
+  "seed": 42,
+  "models": {
+    "solar": {
+      "framework": "NVIDIA PhysicsNeMo",
+      "architecture": "FullyConnected 10-64-64-64-1",
+      "checkpoint": "modulus_models/solar.mdlus",
+      "checkpoint_sha256": "b82e5adfd3ca8769542ebf7c64f315b94a2e989eb2a38b1954299ee579ba4e09",
+      "train_rows": 7262,
+      "validation_rows": 1282,
+      "test_rows": 1897,
+      "epochs_run": 20,
+      "validation_mae_kw": 1.717,
+      "test_mae_kw": 1.7936,
+      "test_rmse_kw": 2.9689
+    },
+    "ev": {
+      "framework": "NVIDIA PhysicsNeMo",
+      "architecture": "FullyConnected 10-64-64-64-1",
+      "checkpoint": "modulus_models/ev.mdlus",
+      "checkpoint_sha256": "60298e68a6dbce3241ff2bdf7e1ef3ce56625882fcc54315af93ff02de81a2e3",
+      "train_rows": 5648,
+      "validation_rows": 997,
+      "test_rows": 1311,
+      "epochs_run": 22,
+      "validation_mae_kw": 3.5527,
+      "test_mae_kw": 3.7084,
+      "test_rmse_kw": 4.9972
+    }
+  },
+  "provenance": {
+    "solar": "measured SOFIE PV where covered; otherwise PhysicsNeMo estimate",
+    "wind": "ERA5 reanalysis wind speed through configured hypothetical turbine power curve",
+    "battery": "measured SOFIE DC power; scenario AC dispatch is zero unless an explicit policy runs",
+    "grid": "no measured utility connection; constrained scenario energy balance",
+    "ev": "measured wallbox demand where covered; otherwise PhysicsNeMo estimate"
+  }
+}
